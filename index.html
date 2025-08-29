@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HYPOKEIMENON — Single-file React</title>
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 UMD -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel (브라우저에서 JSX 실행) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    noscript { display:block; padding:16px; color:#b91c1c; background:#fff1f2; border:1px solid #fecaca; margin:16px; border-radius:12px; }
+  </style>
+</head>
+<body>
+  <noscript>이 페이지는 JavaScript가 필요합니다. 브라우저 설정에서 JavaScript를 활성화해 주세요.</noscript>
+  <div id="root"></div>
+
+  <!-- 중요: Babel 프리셋 지정 (env, react). 지정하지 않으면 GitHub Pages에서 JSX가 실행되지 않아 빈 화면만 보입니다. -->
+  <script type="text/babel" data-presets="env,react">
+    const { useEffect, useMemo, useRef, useState } = React;
+
+    // ===== Icons =====
+    const IconWrap = ({children}) => (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+    );
+    const Globe2 = (props) => (
+      <IconWrap {...props}>
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M2 12h20"></path>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+      </IconWrap>
+    );
+    const SunMedium = (props) => (
+      <IconWrap {...props}>
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+      </IconWrap>
+    );
+    const MoonStar = (props) => (
+      <IconWrap {...props}>
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        <path d="M17.5 3.5L19 5l1.5-1.5M19 2v3M17.5 3.5H20.5"></path>
+      </IconWrap>
+    );
+
+    // ===== THEME =====
+    const THEME = {
+      deep: "#001A33",
+      deep2: "#00264D",
+      light: "#3399FF",
+      text: "#111111",
+      textSub: "#333333",
+      bg: "#FFFFFF",
+      bgSoft: "#F5F7FA",
+    };
+
+    // ===== NAV =====
+    const NAV = [
+      { id: "home", label: "HOME" },
+      { id: "about", label: "회사소개" },
+      { id: "services", label: "사업분야" },   // 상위 버튼: 죽임
+      { id: "culture", label: "기업 문화" },
+      { id: "news", label: "소식" },
+      { id: "contact", label: "안내" },
+    ];
+
+    // ===== ROUTES =====
+    const ROUTES = {
+      HOME: "home",
+      ABOUT: "about",
+      SERVICES: "services",
+      BRAND_STORY: "brand_story",         // (사업분야 하위)
+      NEWS: "news",
+      CONTACT: "contact",
+      NEWS_DETAIL: "news_detail",
+      SERVICE_DETAIL: "service_detail",
+      CULTURE_WELFARE: "culture_welfare", // 복리후생
+      CULTURE_CSR: "culture_csr",         // 사회 공헌
+    };
+
+    // ===== ROOT APP =====
+    function HypokeimenonSite() {
+      const [dark, setDark] = useState(false);
+      const [route, setRoute] = useState(ROUTES.HOME);
+      const [selectedNews, setSelectedNews] = useState(null);
+      const [selectedService, setSelectedService] = useState(null);
+
+      useEffect(() => {
+        console.assert(document.querySelector("main") !== null, "[TEST] main exists");
+        console.assert(Array.isArray(NAV) && NAV.length >= 5, "[TEST] NAV present");
+        // 죽은 버튼 테스트
+        const deadBtn = document.querySelector('[data-test="services-dead"]');
+        console.assert(deadBtn?.getAttribute('aria-disabled') === 'true', '[TEST] services parent is dead');
+      }, []);
+
+      const renderRoute = () => (
+        <>
+          {route === ROUTES.HOME && <HomePage onCTA={() => setRoute(ROUTES.ABOUT)} />}
+          {route === ROUTES.ABOUT && <AboutPage />}
+          {route === ROUTES.SERVICES && <ServicesPage />}
+          {route === ROUTES.BRAND_STORY && <BrandStoryPage />}
+          {route === ROUTES.CULTURE_WELFARE && <WelfarePage />}
+          {route === ROUTES.CULTURE_CSR && <CSRPage />} 
+          {route === ROUTES.SERVICE_DETAIL && (
+            <ServiceDetailPage service={selectedService} onBack={() => setRoute(ROUTES.SERVICES)} />
+          )}
+          {route === ROUTES.NEWS && <NewsPage onOpen={(post) => setSelectedNews(post)} />}
+          {route === ROUTES.NEWS_DETAIL && (
+            <NewsDetailPage post={selectedNews} onBack={() => setRoute(ROUTES.NEWS)} />
+          )}
+          {route === ROUTES.CONTACT && <ContactPage />}
+        </>
+      );
+
+      return (
+        <div style={{ background: THEME.bg, color: THEME.text }}>
+          <Header dark={dark} setDark={setDark} setRoute={setRoute} />
+          <main>{renderRoute()}</main>
+          <Footer setRoute={setRoute} />
+        </div>
+      );
+    }
+
+    // ===== HEADER =====
+    function Header({ dark, setDark, setRoute }) {
+      return (
+        <header
+          className="sticky top-0 z-50 backdrop-blur border-b"
+          style={{ background: "rgba(255,255,255,0.9)", borderColor: "#E6EDF5" }}
+        >
+          <div className="mx-auto max-w-7xl px-4 py-3 flex items-center justify-between">
+            {/* Brand */}
+            <button onClick={() => setRoute(ROUTES.HOME)} className="flex items-center gap-2" id="brand">
+              <div className="h-8 w-8 rounded grid place-items-center text-white" style={{ background: THEME.deep2 }}>
+                <Globe2 />
+              </div>
+              <div className="text-left">
+                <span className="block text-sm font-bold" style={{ color: THEME.deep2 }}>
+                  HYPOKEIMENON
+                </span>
+                <span className="block text-xs text-slate-500">히포케이메논</span>
+              </div>
+            </button>
+
+            {/* Nav */}
+            <nav className="hidden md:flex items-center gap-6 text-sm">
+              {NAV.map((n) => (
+                n.id === 'culture' ? (
+                  <div key={n.id} className="relative group">
+                    <button
+                      className="hover:opacity-80 cursor-default select-none"
+                      style={{ color: THEME.textSub }}
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-disabled="true"
+                    >
+                      {n.label}
+                    </button>
+                    <div
+                      className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 mt-2 w-40 rounded-md border bg-white shadow"
+                      style={{ borderColor: '#E6EDF5' }}
+                      role="menu"
+                    >
+                      <button onClick={() => setRoute(ROUTES.CULTURE_WELFARE)} className="block w-full text-left px-3 py-2 text-sm hover:bg-slate-50" role="menuitem">복리후생</button>
+                      <button onClick={() => setRoute(ROUTES.CULTURE_CSR)} className="block w-full text-left px-3 py-2 text-sm hover:bg-slate-50" role="menuitem">사회 공헌</button>
+                    </div>
+                  </div>
+                ) : n.id === 'services' ? (
+                  // 상위 버튼 "죽임": onClick 제거 + aria-disabled
+                  <div key={n.id} className="relative group">
+                    <button
+                      data-test="services-dead"
+                      className="hover:opacity-80 cursor-default select-none"
+                      style={{ color: THEME.textSub }}
+                      aria-haspopup="menu"
+                      aria-expanded="false"
+                      aria-disabled="true"
+                    >
+                      {n.label}
+                    </button>
+                    <div
+                      className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-150 absolute left-0 mt-2 w-44 rounded-md border bg-white shadow"
+                      style={{ borderColor: '#E6EDF5' }}
+                      role="menu"
+                    >
+                      <button onClick={() => setRoute(ROUTES.BRAND_STORY)} className="block w-full text-left px-3 py-2 text-sm hover:bg-slate-50" role="menuitem">브랜드 스토리</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    key={n.id}
+                    onClick={() => setRoute(n.id)}
+                    className="hover:opacity-80"
+                    style={{ color: THEME.textSub }}
+                  >
+                    {n.label}
+                  </button>
+                )
+              ))}
+            </nav>
+
+            {/* Theme toggle (visual only) */}
+            <button
+              onClick={() => setDark(!dark)}
+              className="rounded-full px-3 py-2 text-xs border"
+              style={{ borderColor: "#E6EDF5" }}
+              aria-label="Toggle theme"
+              title="테마 토글 (시각 효과)"
+            >
+              {dark ? <SunMedium /> : <MoonStar />}
+            </button>
+          </div>
+        </header>
+      );
+    }
+
+    // ===== HOME =====
+    function HomePage({ onCTA }) {
+      const coverRaw =
+        "https://drive.google.com/file/d/1lM97utwPH3DzEccPRE3ywmj1MeVwi_lN/view?usp=sharing";
+      const FALLBACK_URL =
+        "https://images.unsplash.com/photo-1503264116251-35a269479413?q=80&w=1600&auto=format&fit=crop";
+
+      const buildDriveCandidates = (raw, width = 1920) => {
+        try {
+          const url = new URL(raw);
+          let id = null;
+          const marker = "/file/d/";
+          const idx = url.pathname.indexOf(marker);
+          if (idx !== -1) {
+            const rest = url.pathname.slice(idx + marker.length);
+            id = rest.split("/")[0];
+          }
+          if (!id) id = url.searchParams.get("id");
+          const resourcekey = url.searchParams.get("resourcekey");
+          if (!id) return [raw];
+          const rk = resourcekey ? `&resourcekey=${resourcekey}` : "";
+          const baseView = `https://drive.google.com/uc?export=view&id=${id}${rk}`;
+          const baseDownload = `https://drive.google.com/uc?export=download&id=${id}${rk}`;
+          const basePlain = `https://drive.google.com/uc?id=${id}${rk}`;
+          const thumb = `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`;
+          const proxy = `https://images.weserv.nl/?url=${encodeURIComponent(baseView)}`;
+          return [baseDownload, baseView, basePlain, thumb, proxy];
+        } catch {
+          return [raw];
+        }
+      };
+
+      const candidates = useMemo(() => buildDriveCandidates(coverRaw), [coverRaw]);
+      const [heroAttempt, setHeroAttempt] = useState(0);
+      const [heroSrc, setHeroSrc] = useState(candidates[0] || coverRaw);
+
+      useEffect(() => {
+        const h1 = document.querySelector('[data-test="hero-headline"]');
+        console.assert(h1 && getComputedStyle(h1).fontSize, "[TEST] hero headline exists");
+        const img = document.querySelector('[data-test="hero-img"]');
+        console.assert(!!img, "[TEST] hero cover image exists");
+      }, []);
+
+      return (
+        <section className="relative" aria-label="메인 배너">
+          <div className="relative h-[76vh] overflow-hidden" style={{ background: THEME.deep }}>
+            {/* 커버 이미지 */}
+            <img
+              data-test="hero-img"
+              src={heroSrc}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+              crossOrigin="anonymous"
+              onError={() => {
+                if (heroAttempt < candidates.length - 1) {
+                  setHeroAttempt((n) => n + 1);
+                  setHeroSrc(candidates[heroAttempt + 1]);
+                } else if (heroSrc !== FALLBACK_URL) {
+                  setHeroSrc(FALLBACK_URL);
+                }
+              }}
+            />
+            {/* 오버레이 */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.35) 40%, rgba(0,0,0,0.25))",
+              }}
+            />
+
+            {/* 내용 */}
+            <div className="relative z-10 h-full max-w-7xl mx-auto px-4 flex flex-col items-start justify-center text-white">
+              <h1
+                data-test="hero-headline"
+                className="mt-3 font-extrabold leading-[1.15] tracking-tight"
+                style={{ fontSize: "15pt" }}
+              >
+              </h1>
+              <p className="mt-5 max-w-2xl text-lg text-slate-200">
+              </p>
+              <div className="mt-8">
+                <button
+                  onClick={onCTA}
+                  className="rounded-full px-6 py-3 text-sm font-bold shadow border"
+                  style={{ background: THEME.light, borderColor: THEME.light, color: "#fff" }}
+                >
+                  회사소개 보기
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // ===== ABOUT =====
+    function AboutPage() {
+      useEffect(() => {
+        const items = document.querySelectorAll('[data-test="about-timeline"] li');
+        console.assert(items.length >= 5, "[TEST] about timeline items rendered");
+        const galleryImgs = document.querySelectorAll('[data-test="office-gallery"] img');
+        console.assert(galleryImgs.length >= 3, "[TEST] office gallery rendered");
+      }, []);
+
+      const history = [
+        { year: "2018", text: "07월, 비트코인 트레이딩 Team 설립" },
+        { year: "2021", text: "02월 (주)히포케이메논 설립 / 03월 VVIP멤버십 / 06월 웰시클래스 / 09월 웰시투자그룹 / 12월 매출 98억" },
+        { year: "2022", text: "08월 본사 확장 이전 / 09월 대한민국 우수기업 브랜드대상 1위" },
+        { year: "2023", text: "02월 ICBA 브랜드혁신기업대상 1위 / 2023 한국소비자만족지수 1위" },
+        { year: "2024", text: "09월 IBK 기업은행 동반자상 수상" },
+        { year: "2025", text: "01월 테더백·02월 웰시투자그룹 한국소비자만족지수 1위 / 03월 웰시투자그룹 합정역 확장 이전" },
+      ];
+
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="회사소개">
+          <div className="grid lg:grid-cols-2 gap-10 items-center">
+            <div>
+              <h2 className="text-3xl font-extrabold" style={{ color: THEME.text }}>히포케이메논</h2>
+              <p className="mt-5 text-sm leading-7" style={{ color: THEME.textSub }}>
+                히포케이메논은 2021년 2월에 설립된 커머스 마케팅 전문 기업입니다. 모든 브랜드 속에 내재된 불변의 진정성을 찾아내어, 끊임없이 변화하는 미디어 환경에서도 그 본질이 빛나도록 창의적인 방식으로 표현하는 데 있습니다.
+              </p>
+              <p className="mt-3 text-sm leading-7" style={{ color: THEME.textSub }}>
+                설립 1년 차에 매출 98억이라는 놀라운 성장을 기록하며, 2년 차에는 매출 180억을 달성하는 쾌거를 이루었습니다.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                {[
+                  { label: "웰시투자그룹", id: "wealthy", url: "http://wealthyinvestment.co.kr/" },
+                  { label: "테더백", id: "tetherback", url: "https://tetherback.io/" },
+                  { label: "가투법", id: "gatu", url: "https://cafe.naver.com/1djr58" },
+                ].map((b) => (
+                  <a
+                    key={b.id}
+                    href={b.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="rounded px-4 py-2 text-xs font-bold border bg-white"
+                    style={{ borderColor: "#E6EDF5", color: THEME.text }}
+                  >
+                    {b.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <BubblesGraphic />
+          </div>
+
+          <OfficeGallery />
+
+          <div className="mt-10 rounded-2xl border p-8 bg-white" style={{ borderColor: "#E6EDF5" }} data-test="about-timeline">
+            <h3 className="text-xl font-bold" style={{ color: THEME.text }}>연혁</h3>
+            <ul className="mt-4 space-y-2 text-sm" style={{ color: THEME.textSub }}>
+              {history.map((h, i) => (
+                <li key={i}><span className="font-semibold" style={{ color: THEME.text }}>{h.year}</span> — {h.text}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      );
+    }
+
+    function BubblesGraphic() {
+      return (
+        <div className="relative h-72" aria-hidden>
+          {Array.from({ length: 40 }).map((_, i) => (
+            <div
+              key={i}
+              className="absolute h-2 w-2 rounded-full"
+              style={{
+                left: `${12 + (i % 8) * 10}%`,
+                top: `${10 + Math.floor(i / 8) * 14}%`,
+                background: "#E9F0FA",
+              }}
+            />
+          ))}
+          <div className="absolute left-[38%] top-[24%] h-24 w-24 rounded-full grid place-items-center text-white" style={{ background: THEME.deep, boxShadow: "0 14px 30px rgba(0,26,51,.25)" }}>
+            UP
+          </div>
+          <div className="absolute left-[62%] top-[12%] h-12 w-12 rounded-full grid place-items-center text-white" style={{ background: "#6B7A90" }}>
+            🛡️
+          </div>
+          <div className="absolute left-[18%] top=[36%] h-10 w-10 rounded-full grid place-items-center text-white" style={{ background: "#9BB9F3", color: "#0A2540" }}>
+            •
+          </div>
+          <div className="absolute left-[50%] top-[58%] h-12 w-12 rounded-full grid place-items-center text-white" style={{ background: "#FDBA74" }}>
+            ↔
+          </div>
+          <div className="absolute left-[70%] top-[50%] h-12 w-12 rounded-full grid place-items-center text-white" style={{ background: "#CBD5E1", color: "#1f2937" }}>
+            ●
+          </div>
+        </div>
+      );
+    }
+
+    function OfficeGallery() {
+      const officeImgs = [
+        "https://drive.google.com/file/d/1Y08QnyDvsqXOUMaZn7J8NqFcHEZLO4AG/view?usp=sharing",
+        "https://drive.google.com/file/d/1WwuGn2jMOpQ2KoSj-mylsYf5_IAEpuJz/view?usp=sharing",
+        "https://drive.google.com/file/d/1ZdbS20hQ7uUXC5vOlPvBX85BdJoamNeo/view?usp=drive_link",
+        "https://drive.google.com/file/d/10rdg_TG-zcu7JphTAyUwOO7ab6YE7O4n/view?usp=sharing",
+      ];
+      const FALLBACK_URL =
+        "https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?q=80&w=1200&auto=format&fit=crop";
+
+      const [errorCount, setErrorCount] = useState(0);
+      const mountedRef = useRef(true);
+      useEffect(() => () => { mountedRef.current = false; }, []);
+
+      const buildDriveCandidates = (raw, width = 1600) => {
+        try {
+          const url = new URL(raw);
+          let id = null;
+          const marker = "/file/d/";
+          const idx = url.pathname.indexOf(marker);
+          if (idx !== -1) {
+            const rest = url.pathname.slice(idx + marker.length);
+            id = rest.split("/")[0];
+          }
+          if (!id) id = url.searchParams.get("id");
+          const resourcekey = url.searchParams.get("resourcekey");
+          if (!id) return [raw];
+          const rk = resourcekey ? `&resourcekey=${resourcekey}` : "";
+
+          const baseView = `https://drive.google.com/uc?export=view&id=${id}${rk}`;
+          const baseDownload = `https://drive.google.com/uc?export=download&id=${id}${rk}`;
+          const basePlain = `https://drive.google.com/uc?id=${id}${rk}`;
+          const thumb = `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`;
+          const proxy = `https://images.weserv.nl/?url=${encodeURIComponent(baseView)}`;
+
+          return [baseDownload, baseView, basePlain, thumb, proxy];
+        } catch {
+          return [raw];
+        }
+      };
+
+      useEffect(() => {
+        console.assert(Array.isArray(officeImgs) && officeImgs.length >= 3, "[TEST] office imgs present");
+        try {
+          officeImgs.forEach((raw) => {
+            const c = buildDriveCandidates(raw);
+            console.assert(Array.isArray(c) && c.length >= 3, "[TEST] drive candidates built");
+          });
+        } catch {}
+      }, []);
+
+      return (
+        <div className="mt-10" data-test="office-gallery">
+          <h3 className="text-xl font-bold" style={{ color: THEME.text }}>전경 사진</h3>
+          {errorCount >= officeImgs.length && (
+            <div className="mt-3 rounded-md border p-3 text-xs" style={{ borderColor: "#FECACA", background: "#FFF1F2", color: "#991B1B" }}>
+              일부 이미지가 로드되지 않았습니다. Google Drive 공유를 <b>링크가 있는 모든 사용자(보기)</b>로 설정해 주세요.
+            </div>
+          )}
+          <div className="mt-4 grid sm:grid-cols-2 gap-4">
+            {officeImgs.map((raw, i) => {
+              const candidates = buildDriveCandidates(raw);
+              const first = candidates[0] || raw;
+              return (
+                <img
+                  key={i}
+                  src={first}
+                  alt={`히포케이메논 전경 ${i + 1}`}
+                  className="w-full h-56 object-cover rounded-xl border"
+                  style={{ borderColor: "#E6EDF5" }}
+                  referrerPolicy="no-referrer"
+                  crossOrigin="anonymous"
+                  data-attempt="0"
+                  data-candidates={JSON.stringify(candidates)}
+                  onError={(e) => {
+                    const img = e?.currentTarget ?? null;
+                    if (!img) return;
+                    try {
+                      const cand = JSON.parse(img.dataset.candidates || "[]");
+                      let attempt = parseInt(img.dataset.attempt || "0", 10);
+                      if (attempt < cand.length - 1 && !img.dataset.fallbackApplied) {
+                        attempt += 1;
+                        img.dataset.attempt = String(attempt);
+                        img.src = cand[attempt];
+                      } else if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = "1";
+                        img.src = FALLBACK_URL;
+                        if (mountedRef.current) setErrorCount((c) => c + 1);
+                      }
+                    } catch {
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = "1";
+                        img.src = FALLBACK_URL;
+                        if (mountedRef.current) setErrorCount((c) => c + 1);
+                      }
+                    }
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ===== SERVICES =====
+    function ServicesPage() {
+      const services = [
+        {
+          id: "wealthy",
+          title: "웰시투자그룹",
+          subtitle: "차트 분석 거래 기반 투자 교육",
+          summary: "비트코인 및 알트코인 차트 분석을 바탕으로 실전 트레이딩 능력을 키우는 교육 프로그램.",
+          url: "http://wealthyinvestment.co.kr/",
+        },
+        {
+          id: "tetherback",
+          title: "테더백",
+          subtitle: "DEX/CEX 매매 수수료 자동 환급 플랫폼",
+          summary: "거래소 연동만으로 발생 수수료를 자동 계산·환급. 지갑 연결, 다계정 관리, 정산 리포트 제공.",
+          url: "https://tetherback.io/",
+        },
+        {
+          id: "gatu",
+          title: "가투법",
+          subtitle: "브랜드 본질을 살리는 콘셉트/크리에이티브",
+          summary: "콘셉트 도출 → 콘텐츠 실험 → 전환 퍼널 최적화로 성장 설계.",
+          url: "https://cafe.naver.com/1djr58",
+        },
+      ];
+
+      useEffect(() => {
+        console.assert(
+          document.querySelectorAll('[data-test="service-card"]').length === services.length,
+          "[TEST] services cards rendered"
+        );
+        const brand = document.getElementById('brand');
+        console.assert(!!brand, '[TEST] header brand exists');
+      }, []);
+
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="사업분야">
+          <div className="flex items-center justify-between">
+            <h2 className="text-3xl font-extrabold" style={{ color: THEME.text }}>
+              사업분야
+            </h2>
+            <button
+              onClick={() => window.scrollTo({top:0, behavior:'smooth'}) || null}
+              className="hidden md:inline rounded-full px-3 py-2 text-xs border"
+              style={{ borderColor: "#E6EDF5", color: THEME.textSub }}
+              title="맨 위로"
+            >↑</button>
+          </div>
+          <div className="mt-8 grid md:grid-cols-3 gap-6">
+            {services.map((s) => (
+              <a
+                key={s.id}
+                data-test="service-card"
+                href={s.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-left rounded-2xl border p-6 bg-white hover:shadow"
+                style={{ borderColor: "#E6EDF5" }}
+              >
+                <div className="text-sm text-slate-500">{s.subtitle}</div>
+                <div className="mt-1 text-xl font-bold" style={{ color: THEME.text }}>
+                  {s.title}
+                </div>
+                <p className="mt-2 text-sm" style={{ color: THEME.textSub }}>
+                  {s.summary}
+                </p>
+                <span className="mt-4 inline-block text-xs font-bold text-slate-600 underline">
+                  이동하기 ↗
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    // ===== BRAND STORY =====
+    function BrandStoryPage(){
+      const blocks = [
+        { title: '브랜드의 본질', desc: '고객 인사이트를 바탕으로 핵심 정체성을 정의합니다.' },
+        { title: '콘셉트 설계', desc: '메시지·톤앤매너·비주얼 키트를 체계화합니다.' },
+        { title: '콘텐츠 실험', desc: '다채널 A/B 테스트로 전환 퍼널을 최적화합니다.' },
+      ];
+      const BRANDS_MINI = [
+        {id:'wealthy', title:'웰시투자그룹', url:'http://wealthyinvestment.co.kr/'},
+        {id:'tetherback', title:'테더백', url:'https://tetherback.io/'},
+        {id:'gatu', title:'가투법', url:'https://cafe.naver.com/1djr58'},
+      ];
+
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="브랜드 스토리">
+          <div className="rounded-2xl overflow-hidden border" style={{borderColor:'#E6EDF5'}}>
+            <div className="h-44 w-full" style={{background:'linear-gradient(120deg,#001A33,#0a3a6b)'}}></div>
+            <div className="p-6 bg-white">
+              <h2 className="text-3xl font-extrabold" style={{color:THEME.text}}>브랜드 스토리</h2>
+              <p className="mt-2 text-sm" style={{color:THEME.textSub}}>브랜드의 핵심과 여정을 이야기로 설계합니다.</p>
+            </div>
+          </div>
+
+          <div className="mt-8 grid sm:grid-cols-3 gap-4">
+            {blocks.map((b,i)=>(
+              <div key={i} className="rounded-2xl border bg-white p-5" style={{borderColor:'#E6EDF5'}}>
+                <div className="font-bold" style={{color:THEME.text}}>{b.title}</div>
+                <div className="mt-1 text-sm" style={{color:THEME.textSub}}>{b.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 grid md:grid-cols-3 gap-6">
+            {BRANDS_MINI.map((b)=>(
+              <a key={b.id} href={b.url} target="_blank" rel="noreferrer noopener"
+                className="text-left rounded-2xl border p-6 bg-white hover:shadow"
+                style={{borderColor:'#E6EDF5'}}>
+                <div className="text-sm text-slate-500">자사 브랜드</div>
+                <div className="mt-1 text-xl font-bold" style={{color:THEME.text}}>{b.title}</div>
+                <span className="mt-3 inline-block text-xs font-bold text-slate-600 underline">공식 사이트 ↗</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    function ServiceDetailPage({ service, onBack }) {
+      useEffect(() => {
+        console.assert(service && service.title, "[TEST] service detail has data");
+      }, [service]);
+      if (!service) return null;
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="사업 상세">
+          <button onClick={onBack} className="mb-6 text-sm underline text-slate-500">
+            ← 목록으로
+          </button>
+          <h2 className="text-3xl font-extrabold" style={{ color: THEME.text }}>
+            {service.title}
+          </h2>
+          <p className="mt-2 text-slate-600">{service.subtitle}</p>
+          <div className="mt-6 grid lg:grid-cols-2 gap-8">
+            <div className="rounded-2xl border p-6 bg-white" style={{ borderColor: "#E6EDF5" }}>
+              <h3 className="text-xl font-bold" style={{ color: THEME.text }}>
+                개요
+              </h3>
+              <p className="mt-2 text-sm" style={{ color: THEME.textSub }}>
+                {service.summary}
+              </p>
+            </div>
+            <div className="rounded-2xl border p-6 bg-white" style={{ borderColor: "#E6EDF5" }}>
+              <h3 className="text-xl font-bold" style={{ color: THEME.text }}>
+                주요 기능
+              </h3>
+              <ul className="mt-2 list-disc list-inside text-sm" style={{ color: THEME.textSub }}>
+                <li>체계적 커리큘럼 / 실시간 피드백</li>
+                <li>리스크·손익 관리 모델</li>
+                <li>정산 리포트/자동 환급(해당 서비스에 한함)</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // ===== CULTURE =====
+    function WelfarePage(){
+      const perks = [
+        {title:'4대 보험 / 건강검진',desc:'기본 복지 + 건강검진 휴가 지원'},
+        {title:'간식·음료지원',desc:'팀 단위 간식, 커피 무제한'},
+        {title:'리프레시 휴가',desc:'연차 외 리프레시 데이'},
+        {title:'생일/경조사 지원',desc:'축하 및 경조금/휴가'}
+      ];
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="복리후생">
+          <h2 className="text-3xl font-extrabold" style={{color:THEME.text}}>복리후생</h2>
+          <p className="mt-2 text-sm" style={{color:THEME.textSub}}>구성원이 몰입할 수 있는 환경을 제공합니다.</p>
+          <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {perks.map((p,i)=>(
+              <div key={i} className="rounded-2xl border bg-white p-5" style={{borderColor:'#E6EDF5'}}>
+                <div className="font-bold" style={{color:THEME.text}}>{p.title}</div>
+                <div className="mt-1 text-sm" style={{color:THEME.textSub}}>{p.desc}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    function CSRPage(){
+      const items = [
+        {title:'연탄 봉사',desc:'연탄사용가구 어르신들을 위한 연탄 나눔 봉사'},
+        {title:'독립유공자 생활 후원',desc:'지속적인 독립유공자 어르신의 생활을 돕는 후원'}
+      ];
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="사회 공헌">
+          <h2 className="text-3xl font-extrabold" style={{color:THEME.text}}>사회 공헌</h2>
+          <p className="mt-2 text-sm" style={{color:THEME.textSub}}>우리의 성장을 사회와 함께 나눕니다.</p>
+          <div className="mt-8 grid sm:grid-cols-2 gap-4">
+            {items.map((p,i)=>(
+              <div key={i} className="rounded-2xl border bg-white p-5" style={{borderColor:'#E6EDF5'}}>
+                <div className="font-bold" style={{color:THEME.text}}>{p.title}</div>
+                <div className="mt-1 text-sm" style={{color:THEME.textSub}}>{p.desc}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    // ===== NEWS =====
+    function NewsPage() {
+      const posts = [
+        {
+          id: 1,
+          title: "테더백, 2025 한국소비자만족지수 1위",
+          date: "2025-02-10",
+          url: "https://magazine.hankyung.com/business/article/202501067705b",
+          content: "테더백이 2025 한국소비자만족지수 1위를 수상했습니다.",
+          thumb: "https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?q=80&w=1200&auto=format&fit=crop",
+        },
+        {
+          id: 2,
+          title: "웰시투자그룹, 2025 한국소비자만족지수 1위",
+          date: "2025-02-20",
+          url: "https://magazine.hankyung.com/business/article/202502104543b",
+          content: "웰시투자그룹이 2025 한국소비자만족지수 1위를 받았습니다.",
+          thumb: "https://images.unsplash.com/photo-1498050108023-c5249f4df085?q=80&w=1200&auto=format&fit=crop",
+        },
+        {
+          id: 3,
+          title: "IBK 기업은행 동반자상 수상",
+          date: "2024-09-27",
+          url: "https://www.etnews.com/20240927000122",
+          content: "IBK 기업은행 동반자상을 수상했습니다.",
+          thumb: "https://images.unsplash.com/photo-1522071901873-411886a10004?q=80&w=1200&auto=format&fit=crop",
+        },
+      ];
+
+      useEffect(() => {
+        const anchors = document.querySelectorAll('[data-test="news-link"]');
+        console.assert(anchors.length >= posts.length, "[TEST] news links rendered");
+        anchors.forEach((a) =>
+          console.assert(/^https?:\/\//.test(a.getAttribute("href") || ""), "[TEST] news href valid")
+        );
+      }, []);
+
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="소식">
+          <h2 className="text-3xl font-extrabold" style={{ color: THEME.text }}>
+            소식
+          </h2>
+          <div className="mt-8 grid md:grid-cols-3 gap-6">
+            {posts.map((p) => (
+              <a
+                key={p.id}
+                href={p.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                data-test="news-link"
+                className="group rounded-2xl border overflow-hidden bg-white"
+                style={{ borderColor: "#E6EDF5" }}
+              >
+                <div
+                  className="h-40 w-full"
+                  style={{
+                    backgroundImage: `url(${p.thumb})`,
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                  }}
+                ></div>
+                <div className="p-4">
+                  <div className="text-sm text-slate-500">{p.date}</div>
+                  <div className="mt-1 font-bold group-hover:underline" style={{ color: THEME.text }}>
+                    {p.title}
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    function NewsDetailPage({ post, onBack }) {
+      if (!post) return null;
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="소식 상세">
+          <button onClick={onBack} className="mb-6 text-sm underline text-slate-500">
+            ← 목록으로
+          </button>
+          <div className="max-w-3xl">
+            <h2 className="text-3xl font-extrabold" style={{ color: THEME.text }}>
+              {post.title}
+            </h2>
+            <div className="mt-2 text-sm text-slate-500">{post.date}</div>
+            <p className="mt-6 text-base leading-7" style={{ color: THEME.textSub }}>
+              {post.content}
+            </p>
+            <a href={post.url} target="_blank" rel="noreferrer noopener" className="mt-6 inline-block text-sm font-bold underline text-slate-600">
+              원문 보기 ↗
+            </a>
+          </div>
+        </section>
+      );
+    }
+
+    // ===== CONTACT =====
+    function ContactPage() {
+      const NAVER_MAP_URL =
+        "https://map.naver.com/p/search/%ED%9E%88%ED%8F%AC%EC%BC%80%EC%9D%B4%EB%A9%94%EB%85%BC/place/1908105800";
+
+      useEffect(() => {
+        const link = document.querySelector('[data-test="naver-map"]');
+        console.assert(!!link, "[TEST] naver map link present");
+      }, []);
+
+      return (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="안내">
+          <div className="rounded-2xl border p-6 bg-white" style={{ borderColor: "#E6EDF5" }}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-extrabold" style={{ color: THEME.text }}>
+                오시는 길
+              </h2>
+              <a
+                data-test="naver-map"
+                href={NAVER_MAP_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="rounded-full px-4 py-2 text-xs font-bold border"
+                style={{ borderColor: THEME.light, color: THEME.light }}
+              >
+                네이버 지도 ↗
+              </a>
+            </div>
+            <div className="mt-4 text-sm" style={{ color: THEME.textSub }}>
+              서울특별시 마포구 월드컵북로2길 57, 4·5층 (동교동, 금화빌딩)
+              <br />지하철: 2호선 홍대입구역 2번 출구 1분
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    // ===== FOOTER =====
+    function Footer({ setRoute }) {
+      return (
+        <footer className="mt-20 border-t" style={{ borderColor: "#E6EDF5", background: THEME.bg }}>
+          <div className="mx-auto max-w-7xl px-4 py-12 grid sm:grid-cols-2 gap-6 items-center">
+            <div>
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded grid place-items-center text-white" style={{ background: THEME.deep2 }}>
+                  <Globe2 />
+                </div>
+                <div className="font-bold" style={{ color: THEME.text }}>
+                  HYPOKEIMENON
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-500">
+                © {new Date().getFullYear()} 히포케이메논. All rights reserved.
+              </p>
+            </div>
+            <div className="justify-self-end flex items-center gap-4 text-sm">
+              {NAV.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setRoute(n.id)}
+                  className="hover:underline"
+                  style={{ color: THEME.textSub }}
+                >
+                  {n.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </footer>
+      );
+    }
+
+    // ===== Mount React App (React 18) =====
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<HypokeimenonSite />);
+  </script>
+</body>
+</html>
